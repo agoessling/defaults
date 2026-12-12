@@ -14,10 +14,6 @@ The `*.defaults` files are managed by this repo and may be replaced on rerun.
 For settings that must run before managed bash defaults, such as `NO_TMUX=1`,
 place them above the source line in `~/.bashrc`.
 
-Middle click pastes the local X11 PRIMARY selection into any pane, including
-mouse-aware apps. If PRIMARY has no text, it falls back to CLIPBOARD (Ctrl+V).
-Empty selections show a status message. Tmux copy mode keeps its mouse handling.
-
 The tmux status bar shows CPU, memory, network rates, date/time, and hostname
 in a fixed layout, updated every second. Memory use excludes reclaimable cache;
 network rates follow the default-route interface. To select another interface,
@@ -32,14 +28,32 @@ it needs no separate service or boot setup. To rebuild it without full setup,
 run `bash tmux/build-status.sh ~/.tmux/tmux-status-right`, then detach and
 reattach clients to use the new executable.
 
-`clip-to-remote` is a standalone Python 3 executable with no third party Python
-dependencies. `clip-to-remote HOST` uploads a copied screenshot from the local Linux desktop
-and copies its remote path to both CLIPBOARD (Ctrl+V) and PRIMARY (middle click)
-for pasting into Codex. It uses X11's `xclip` or
-Wayland's `wl-clipboard` (install separately on Wayland). Run it locally, with an
-SSH alias such as `nucky`; SSH must already work without a password prompt.
+## Tmux clipboard and screenshot uploads
+
+Run local tmux in the desktop session where you copy text and screenshots. For a
+remote workflow, open SSH inside a pane of that local tmux session. The local
+tmux server needs access to the desktop clipboard. On X11, check that
+`tmux show-environment -g DISPLAY` points to your desktop display.
+
+- Tmux copy mode keeps a tmux paste buffer and sends text copied through its
+  copy-pipe bindings to X11 PRIMARY. Use **Ctrl+A, then ]** to paste the latest
+  tmux buffer.
+- Clipboard writes from applications via OSC 52 and buffer loads such as Codex's
+  `tmux load-buffer -w` are mirrored to X11 CLIPBOARD and PRIMARY. This also
+  covers OSC 52 received from applications over SSH.
+- Middle click pastes local X11 PRIMARY into the pane, including mouse-aware
+  apps. If PRIMARY has no text, it falls back to CLIPBOARD. Empty selections show
+  a status message. Tmux copy mode keeps its mouse handling.
+
+`clip-to-remote` is a standalone Python 3 executable with no third-party Python
+dependencies. `clip-to-remote HOST` uploads a copied screenshot from the local
+Linux desktop and copies its remote path to both CLIPBOARD (Ctrl+V) and PRIMARY
+(middle click) for pasting into Codex. It uses X11's `xclip` or Wayland's
+`wl-clipboard` (install separately on Wayland). Run it locally with an SSH alias
+such as `nucky` that already connects without a password prompt.
 Uploads get unique files under the remote `~/.cache/codex-images` (or
-`$XDG_CACHE_HOME/codex-images`); remove them when no longer needed. In local tmux, press **Ctrl+A, then U** to upload to the focused pane's SSH
+`$XDG_CACHE_HOME/codex-images`). Remove them when no longer needed. In local
+tmux, press **Ctrl+A, then lowercase u** to upload to the focused pane's SSH
 connection. The helper inspects Linux process arguments, keeps the original SSH
 alias and connection options (including config files, keys, ports, and jump
 hosts), and lets OpenSSH resolve its configuration. It ignores remote commands
@@ -50,7 +64,15 @@ produces an error instead of choosing a host. Mosh and SSH connections started
 from inside the remote machine are not detected; use an explicit host for those.
 The shortcut shows success or error feedback in the tmux status line for five
 seconds. It only uploads and copies the path; paste it yourself afterward.
-Wayland PRIMARY requires compositor support.
+Wayland PRIMARY requires compositor support. The text-copy hooks and middle-click
+helper use X11's `xclip`.
+
+After setup on a new desktop, open a new tmux session and copy and middle-click
+some text in an SSH pane. With Cinnamon and Flameshot configured, press **Print**,
+select an area, and press **Ctrl+C** to copy the screenshot. Focus the SSH pane
+and use the upload shortcut. Paste the resulting path in the remote session and
+check that the file is there. For a tmux server that was already running during
+setup, reload the config with `tmux source-file ~/.tmux.conf`.
 
 ## Recreate the workstation
 
